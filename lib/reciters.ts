@@ -478,6 +478,7 @@ export const RECITERS: Reciter[] = [
   {
     // Way2Quran has these surahs from him in full (and short passages of others, left out here).
     id: 'abdul_rahman_musaad',
+    photoUrl: '/reciters/abdul-rahman-musaad-v2.jpg',
     name: 'Abdul Rahman Musaad',
     source: 'mp3quran',
     folder: 'https://media.way2quran.com/abdul-rahman-musaad/hafs-an-asim',
@@ -491,6 +492,7 @@ export const RECITERS: Reciter[] = [
   {
     // Way2Quran's 62 surahs from him, as it lists them.
     id: 'yusuf_kalo',
+    photoUrl: '/reciters/yusuf_kalo.jpg',
     name: 'Yusuf Kalo',
     nameAr: 'يوسف كالو',
     source: 'mp3quran',

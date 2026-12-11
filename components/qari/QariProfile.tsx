@@ -102,8 +102,9 @@ export default function QariProfile() {
       const page = await fetchFeed({ user: username, viewerId, take: 50 })
       setRecitations(page.items)
     } catch {
+      // Offline, say: the copy kept from last time stays up if there is one.
       setFailed(true)
-      setRecitations([])
+      setRecitations((prev) => prev ?? [])
     } finally {
       setFresh(true)
     }
@@ -483,7 +484,7 @@ export default function QariProfile() {
         ) : null}
         {list === null ? (
           <RecitationSkeletons count={3} />
-        ) : failed && tab !== 'favourites' ? (
+        ) : failed && tab !== 'favourites' && list.length === 0 ? (
           <EmptyState
             Icon={Mic}
             title={t('Could not load this profile')}

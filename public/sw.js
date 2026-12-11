@@ -159,6 +159,21 @@ self.addEventListener('install', (event) => {
   )
 })
 
+// A screen the page asks to keep that only it knows the address of: the person's own Qari profile
+// (Profile in the bottom bar), so it opens offline even if they never opened it as a page.
+self.addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || data.type !== 'keep-screen' || typeof data.path !== 'string') return
+  if (!/^\/qari\/[^/?#]+$/.test(data.path)) return
+  event.waitUntil(
+    fetch(data.path, { credentials: 'same-origin', cache: 'no-cache' })
+      .then((response) => {
+        if (response.ok && response.type === 'basic' && !response.redirected) return saveScreen(data.path, response)
+      })
+      .catch(() => undefined)
+  )
+})
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches

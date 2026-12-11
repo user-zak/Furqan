@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronUp, FastForward, Headphones, Loader2, Lock, MoreHorizontal, Play, Plus, RotateCw } from 'lucide-react'
+import { ChevronUp, FastForward, Loader2, Lock, MoreHorizontal, Play, Plus, RotateCw } from 'lucide-react'
 import LikeButton from '@/components/qari/LikeButton'
 import QariAvatar from '@/components/qari/QariAvatar'
 import VerifiedBadge from '@/components/qari/VerifiedBadge'
@@ -16,12 +16,10 @@ import { useRecitationActions } from '@/hooks/useRecitationActions'
 import { BOTTOM_NAV_HEIGHT_REM } from '@/lib/bottom-nav'
 import { tapFeedback } from '@/lib/haptics'
 import {
-  compactNumber,
   fetchFollowState,
   formatDuration,
   prefetchRecitationAudio,
   setFollowing,
-  timeAgoLong,
   type Recitation,
   type VerseTimelineEntry,
 } from '@/lib/qari'
@@ -324,10 +322,12 @@ function Backdrop({ recitation, playing, position }: { recitation: Recitation; p
     () => shotStarts(dropOverlappingAyat(recitation.verseTimeline ?? []).map((entry) => entry.atSeconds), recitation.durationSec),
     [recitation.durationSec, recitation.verseTimeline]
   )
+  const rootRef = useRef<HTMLDivElement>(null)
+  const shown = useFirstPicture(rootRef)
   // Black is just black: no mist drifting over it, no shading.
   if (!background.url && !background.videoUrl) return <div className="absolute inset-0 bg-black" aria-hidden />
   return (
-    <div className="absolute inset-0 overflow-hidden bg-black" aria-hidden>
+    <div ref={rootRef} className="absolute inset-0 overflow-hidden bg-black" aria-hidden>
       {reel.length > 1 ? (
         <SceneReel reel={reel} shot={shotAt(starts, position)} playing={playing} />
       ) : (
@@ -337,8 +337,50 @@ function Backdrop({ recitation, playing, position }: { recitation: Recitation; p
       <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/30 to-black/75" />
       {/* The darker edges of a film frame, as in the shared video. */}
       <div className="absolute inset-0 bg-[radial-gradient(120%_85%_at_50%_45%,transparent_55%,rgba(0,0,0,0.5))]" />
+      {/* Until the clip's first frame is up: a soft sweep of light and a spinner, then it fades away. */}
+      <div className={cn('qari-video-loading', shown && 'is-done')}>
+        <Loader2 className="h-6 w-6 animate-spin text-white" strokeWidth={2.25} />
+      </div>
     </div>
   )
+}
+
+/**
+ * Whether the background's first picture is on screen: the clip has a frame to show (or, for a
+ * still background, the picture has loaded). Asked once per slide; after 15 s it gives up waiting,
+ * so a clip that never loads does not leave the spinner up for good.
+ */
+function useFirstPicture(rootRef: React.RefObject<HTMLDivElement | null>): boolean {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (shown) return
+    const root = rootRef.current
+    if (!root) return
+    const finish = () => setShown(true)
+    const undo: Array<() => void> = []
+    const listen = (el: HTMLElement, events: string[]) => {
+      for (const ev of events) {
+        el.addEventListener(ev, finish)
+        undo.push(() => el.removeEventListener(ev, finish))
+      }
+    }
+    const video = root.querySelector<HTMLVideoElement>('video:not(.opacity-0)')
+    const img = root.querySelector<HTMLImageElement>('img')
+    if (video) {
+      // Not on 'error': a full-HD copy that fails swaps to the 720p one, which is still to load.
+      if (video.readyState >= 2) finish()
+      else listen(video, ['loadeddata', 'playing'])
+    } else if (img) {
+      if (img.complete) finish()
+      else listen(img, ['load', 'error'])
+    } else finish()
+    const timer = window.setTimeout(finish, 15_000)
+    return () => {
+      undo.forEach((u) => u())
+      window.clearTimeout(timer)
+    }
+  }, [rootRef, shown])
+  return shown
 }
 
 /**
@@ -605,6 +647,22 @@ const Slide = memo(function Slide({
   const isAyahCard = recitation.kind === 'ayah'
   const sheikh = IMITATE_ON ? findSheikh(recitation.imitating) : null
   const firstTag = recitation.hashtags[0]
+  /** The sheikh imitated and the first hashtag, as small chips set into the text. */
+  const tags =
+    sheikh || firstTag ? (
+      <span className="ml-1.5 inline-flex translate-y-[-1px] gap-1 align-middle">
+        {sheikh ? (
+          <Link href={`/qari/sheikh/${sheikh.id}`} className="qari-chip qari-chip--gold qari-chip--sm qari-press ed-focus">
+            {t('Imitating')} {sheikh.shortName}
+          </Link>
+        ) : null}
+        {firstTag ? (
+          <Link href={`/qari?q=${encodeURIComponent(`#${firstTag}`)}`} className="qari-chip qari-chip--sm qari-press ed-focus">
+            #{firstTag}
+          </Link>
+        ) : null}
+      </span>
+    ) : null
   const profileHref = `/qari/${encodeURIComponent(recitation.userUsername)}`
   const startRecording = useStartRecording()
 
@@ -748,44 +806,25 @@ const Slide = memo(function Slide({
       <div className="absolute inset-x-0 bottom-0 mx-auto max-w-lg px-4 pb-6">
         <div className="flex items-end gap-3">
           <div className="min-w-0 flex-1 pb-1" style={{ textShadow: '0 1px 10px rgba(0, 0, 0, 0.6)' }}>
-            <Link href={profileHref} className="ed-focus inline-flex max-w-full items-center gap-1.5 rounded text-[16px] font-bold text-white">
-              <span className="truncate">@{recitation.userUsername}</span>
-              {isPrivate ? <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-label={t('Only you')} /> : null}
+            {/* Their name, with the verified mark beside it as on TikTok. */}
+            <Link href={profileHref} className="ed-focus inline-flex max-w-full items-center gap-1 rounded text-[16px] font-bold text-white">
+              <span className="truncate">{recitation.userName || `@${recitation.userUsername}`}</span>
+              {recitation.verified ? <VerifiedBadge className="h-[15px] w-[15px] shrink-0" /> : null}
+              {isPrivate ? <Lock className="ml-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-label={t('Only you')} /> : null}
             </Link>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/75">
-              <span className="truncate">{timeAgoLong(recitation.createdAt)}</span>
-              {recitation.playCount > 0 ? (
-                <span
-                  className="flex shrink-0 items-center gap-1 tabular-nums"
-                  aria-label={t('{playCount} plays', { playCount: recitation.playCount })}
-                >
-                  · <Headphones className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden />
-                  {compactNumber(recitation.playCount)}
-                </span>
-              ) : null}
-            </p>
-
+            {/* The tags run on at the end of the caption (or of the title, without one), not on a line of their own. */}
             {hasTimeline || isAyahCard ? (
-              <h2 className="mt-2 line-clamp-2 text-[15.5px] font-medium leading-snug text-white">{shown.title}</h2>
+              <h2 className="mt-1.5 line-clamp-2 text-[15.5px] font-medium leading-snug text-white">
+                {shown.title}
+                {recitation.caption ? null : tags}
+              </h2>
             ) : null}
 
-            {recitation.caption ? (
-              <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-white/85">{recitation.caption}</p>
-            ) : null}
-
-            {sheikh || firstTag ? (
-              <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-                {sheikh ? (
-                  <Link href={`/qari/sheikh/${sheikh.id}`} className="qari-chip qari-chip--gold qari-press ed-focus">
-                    {t('Imitating')} {sheikh.shortName}
-                  </Link>
-                ) : null}
-                {firstTag ? (
-                  <Link href={`/qari?q=${encodeURIComponent(`#${firstTag}`)}`} className="qari-chip qari-press ed-focus">
-                    #{firstTag}
-                  </Link>
-                ) : null}
-              </div>
+            {recitation.caption || (!hasTimeline && !isAyahCard && tags) ? (
+              <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-white/85">
+                {recitation.caption}
+                {tags}
+              </p>
             ) : null}
           </div>
 

@@ -16,6 +16,7 @@ import { useLocalReciters } from '@/lib/verified-reciters'
 import { useLanguage, useT } from '@/lib/i18n'
 import { useCloseOnBack } from '@/lib/native-back'
 import { lockPageScroll } from '@/lib/scroll-lock'
+import { BOTTOM_NAV_HEIGHT_REM } from '@/lib/bottom-nav'
 
 interface ReciterPickerSheetProps {
   open: boolean
@@ -393,7 +394,11 @@ export default function ReciterPickerSheet({ open, kind = 'international', selec
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto w-full max-w-lg px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        {/* Room under the last reciter for the bottom bar, which stays over this sheet. */}
+        <div
+          className="mx-auto w-full max-w-lg px-4"
+          style={{ paddingBottom: `calc(${BOTTOM_NAV_HEIGHT_REM}rem + env(safe-area-inset-bottom) + 2rem)` }}
+        >
           {showFavorites ? (
             <>
               <Label>{t('Your favourites')}</Label>

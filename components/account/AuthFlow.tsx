@@ -360,7 +360,7 @@ export default function AuthFlow({ onDone, onSkip, onClose, reason }: AuthFlowPr
   if (view === 'choose') {
     return (
       <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
-        <div className="relative flex min-h-full flex-1 flex-col overflow-hidden px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className="relative flex min-h-full flex-1 flex-col overflow-hidden px-6 pb-[max(2.75rem,calc(env(safe-area-inset-bottom)+1.75rem))] pt-[max(0.75rem,env(safe-area-inset-top))]">
           {/* A wall of the scenes recitations are made on, tilted and drifting, fading into black. */}
           <div className="auth-wall" aria-hidden>
             {WALL_COLUMNS.map((column, i) => (
@@ -453,7 +453,7 @@ export default function AuthFlow({ onDone, onSkip, onClose, reason }: AuthFlowPr
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <form
-        className="relative flex min-h-full flex-1 flex-col px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]"
+        className="relative flex min-h-full flex-1 flex-col px-6 pb-[max(2.75rem,calc(env(safe-area-inset-bottom)+1.75rem))] pt-[max(0.75rem,env(safe-area-inset-top))]"
         onSubmit={(e) => {
           e.preventDefault()
           void submit()

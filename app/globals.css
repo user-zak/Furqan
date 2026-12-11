@@ -2687,6 +2687,51 @@ html.dark.accent-neutral .qari-switch[aria-checked='true'] .qari-switch__knob {
   }
 }
 
+/* Over a Qari clip until its first frame is up: a dim veil, a slow sweep of light and a spinner. */
+.qari-video-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.45s ease;
+}
+
+.qari-video-loading::before {
+  content: '';
+  position: absolute;
+  inset: -20% -60%;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.09) 50%, transparent 60%);
+  animation: qari-video-sweep 1.6s ease-in-out infinite;
+}
+
+.qari-video-loading.is-done {
+  opacity: 0;
+}
+
+.qari-video-loading.is-done::before {
+  animation: none;
+}
+
+@keyframes qari-video-sweep {
+  from {
+    transform: translateX(-45%);
+  }
+  to {
+    transform: translateX(45%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qari-video-loading::before {
+    animation: none;
+  }
+}
+
 /* --- Record flow --- */
 
 .qari-step {
@@ -4787,6 +4832,13 @@ html.dark.black .qari-theme {
   color: var(--home-sage-deep);
   font-size: 0.6875rem;
   font-weight: 500;
+}
+
+/* The smaller chip under a recitation in the Qari feed. */
+.qari-chip--sm {
+  height: 1.125rem;
+  padding: 0 0.4rem;
+  font-size: 0.625rem;
 }
 
 /* Gold is for the sheikh being imitated. */

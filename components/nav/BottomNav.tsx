@@ -11,6 +11,7 @@ import { BOTTOM_NAV_HEIGHT_REM, showBottomNavFor } from '@/lib/bottom-nav'
 import { tapFeedback } from '@/lib/haptics'
 import { LAST_READ_PAGE_KEY } from '@/lib/mushaf'
 import { notePath } from '@/lib/nav-trail'
+import { fetchFeed } from '@/lib/qari'
 import { cn } from '@/lib/cn'
 import { useT } from '@/lib/i18n'
 
@@ -52,6 +53,26 @@ export default function BottomNav() {
     const page = Math.min(604, Math.max(1, Number(localStorage.getItem(LAST_READ_PAGE_KEY) || '1') || 1))
     setLastPage(page)
   }, [pathname])
+
+  // Your profile kept on the phone (public/sw.js), so Profile opens offline too. Asked again once a
+  // day, so the copy kept is of the current build.
+  const username = viewer?.username
+  const viewerId = viewer?.id ?? null
+  useEffect(() => {
+    if (!username || !navigator.onLine || !('serviceWorker' in navigator)) return
+    const path = `/qari/${encodeURIComponent(username)}`
+    const stampKey = 'naba_profile_kept'
+    const stamp = `${path} ${new Date().toDateString()}`
+    if (localStorage.getItem(stampKey) === stamp) return
+    void navigator.serviceWorker.ready
+      .then((registration) => {
+        registration.active?.postMessage({ type: 'keep-screen', path })
+        localStorage.setItem(stampKey, stamp)
+      })
+      .catch(() => {})
+    // Its list too, asked exactly as the profile asks, so the worker's copy answers it offline.
+    void fetchFeed({ user: username, viewerId, take: 50 }).catch(() => {})
+  }, [username, viewerId])
 
   if (!showBottomNavFor(pathname)) return null
 
